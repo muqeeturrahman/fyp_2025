@@ -1,0 +1,70 @@
+import 'dart:async';
+
+import 'package:Fate/data/repository/auth_repository/auth_repository.dart';
+import 'package:Fate/models/login/user_model.dart';
+import 'package:Fate/models/login/vendor_model.dart';
+import 'package:Fate/utils/global.dart';
+import 'package:Fate/utils/logger.dart';
+import 'package:Fate/utils/utils.dart';
+import 'package:Fate/view/login/login_view.dart';
+import 'package:Fate/view/navbar/nav.dart';
+import 'package:Fate/view/onboarding_screen.dart';
+import 'package:Fate/viewModels/controller/user_prefrences/user_prefrences_view_model.dart';
+import 'package:Fate/viewModels/controller/users_controllers/user_controller.dart';
+import 'package:Fate/viewModels/controller/users_controllers/vendor_controller.dart';
+import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
+
+class SplashService {
+  UserPreferences userPreferences = UserPreferences();
+  final authRepo = AuthRepository();
+  void rememberMe() {
+    userPreferences.getUserToken().then(
+      (value) {
+        if (value == "null" || value == "") {
+          Timer(
+            const Duration(seconds: 3),
+            () {
+              Get.to(() => const OnBoardingScreen());
+            },
+          );
+        } else {
+          Timer(const Duration(seconds: 2), () {
+            authRepo.verifyToken(value.toString()).then((value) {
+              if (value["status"] == true) {
+                user = value["data"]["User"]["role"];
+                if (user == "user") {
+                  final userController = Get.put(UserController());
+                  userController.setUser(UserModel.fromJson(value["data"]));
+                  Get.to(() => const Nav());
+                } else {
+                  final vendorController = Get.put(VendorController());
+                  vendorController
+                      .setVendor(VendorModel.fromJson(value["data"]));
+                  Get.to(() => const Nav());
+                }
+                // Get.delete<EditVendorProfileController>();
+                Utils.snackBar('Profile', value["message"]);
+              } else {
+                Get.to(() => const LoginScreen());
+                Utils.snackBar('Profile', value["message"]);
+              }
+            }).onError((error, stackTrace) {
+              Utils.snackBar("Error", error.toString());
+            });
+          });
+        }
+      },
+    ).onError((error, stackTrace) {
+      Timer(
+        const Duration(seconds: 3),
+        () {
+          Get.to(() => const OnBoardingScreen());
+        },
+      );
+      if (kDebugMode) {
+        Logger.logError(error.toString());
+      }
+    });
+  }
+}
